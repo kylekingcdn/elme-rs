@@ -1,5 +1,5 @@
 use sqlx::{
-    FromRow,
+    AssertSqlSafe, FromRow,
     postgres::{PgPool, PgRow},
 };
 use std::clone::Clone;
@@ -47,7 +47,7 @@ pub trait Repo: Debug + Clone {
         "#, Self::TABLE_NAME);
 
         async move {
-            let count = sqlx::query_scalar(&query_str)
+            let count = sqlx::query_scalar(AssertSqlSafe(query_str))
                 .fetch_one(db)
                 .await?;
 
@@ -65,7 +65,7 @@ pub trait Repo: Debug + Clone {
         "#, Self::TABLE_NAME);
 
         async move {
-            let rows = sqlx::query_as(&query_str)
+            let rows = sqlx::query_as(AssertSqlSafe(query_str))
                 .fetch_all(db)
                 .await?;
 
