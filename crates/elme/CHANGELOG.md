@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9](https://github.com/kylekingcdn/elme-rs/compare/elme-v0.0.8...elme-v0.0.9) - 2026-12-01
+
+### Chore
+
+- updated the following local packages: elme-db, elme-shutdown
+
 ## [0.0.8](https://github.com/kylekingcdn/elme-rs/compare/elme-v0.0.7...elme-v0.0.8) - 2026-11-22
 
 ### Feat

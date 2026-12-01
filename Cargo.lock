@@ -319,7 +319,7 @@ dependencies = [
 
 [[package]]
 name = "elme"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "elme-config",
  "elme-db",
@@ -340,7 +340,7 @@ dependencies = [
 
 [[package]]
 name = "elme-db"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "lib-conf-ports",
  "serde",
@@ -359,7 +359,7 @@ version = "0.0.1"
 
 [[package]]
 name = "elme-shutdown"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "async-channel",
  "chrono",
