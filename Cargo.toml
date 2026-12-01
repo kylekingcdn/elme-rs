@@ -6,7 +6,7 @@ members = [
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.91"
+rust-version = "1.94"
 repository = "https://github.com/kylekingcdn/elme-rs"
 license = "MIT"
 publish = true
