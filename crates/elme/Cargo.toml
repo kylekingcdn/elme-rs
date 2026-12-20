@@ -41,7 +41,12 @@ full = [
 ]
 ## Enable serde feature in supported modules
 serde = [
+    "elme-db?/serde",
     "elme-shutdown?/serde",
+]
+## Enable support fot schemars 0.9 in supported modules
+schemars0_9 = [
+    "elme-db?/schemars0_9"
 ]
 
 # !- Module-specific features
@@ -50,7 +55,7 @@ serde = [
 
 ## Enables the `op-traits` feature of the `db` module.
 ## The `db` module must still be explicitly enabled
-db-op-traits = ["elme-db?/op-traits"]
+db-blueprint = ["elme-db?/blueprint"]
 
 # ! elme-shutdown
 
@@ -73,7 +78,7 @@ shutdown-instance-ids = ["elme-shutdown?/instance-ids"]
 elme-config = { version = "0.0.4", path = "../elme-config", optional = true }
 elme-db = { version = "0.0.6", path = "../elme-db", optional = true }
 elme-error = { version = "0.0.1", path = "../elme-error", optional = true }
-elme-otel = { version = "0.0.1", path = "../elme-otel", optional = true }
+elme-otel = { version = "0.0.1", path = "../elme-otel", default-features = false, optional = true }
 elme-shutdown = { version = "0.3.1", path = "../elme-shutdown", default-features = false, optional = true }
 
 [package.metadata.docs.rs]

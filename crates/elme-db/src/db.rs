@@ -1,10 +1,11 @@
 use crate::{
-    conf::PgPoolConfig,
-    repo::Repo,
+    conf::PoolConfig,
+    // repo::Repo,
 };
 use sqlx::{
-    migrate::{MigrateError, Migrator},
-    postgres::PgPool,
+    Database, Pool,
+    migrate::{Migrate, MigrateError, Migrator},
+    pool::PoolOptions,
 };
 use std::fmt::Debug;
 use std::marker::PhantomData;
@@ -30,17 +31,25 @@ impl ManagementScope for Managed {}
 
 // !- Db struct
 
-#[derive(Debug, Clone)]
-pub struct Db<T: ManagementScope> {
-    pool: PgPool,
-    _scope: PhantomData<T>,
+#[derive(Debug)]
+pub struct Db<S: ManagementScope, D: Database> {
+    pool: Pool<D>,
+    _scope: PhantomData<S>,
+}
+impl<S: ManagementScope, D: Database> Clone for Db<S, D> {
+    fn clone(&self) -> Self {
+        Self {
+            pool: self.pool.clone(),
+            _scope: PhantomData,
+        }
+    }
 }
 
-impl<T: ManagementScope> Db<T> {
+impl<S: ManagementScope, D: Database> Db<S, D> {
     #[must_use]
-    fn new_shared(conf: PgPoolConfig) -> Self {
+    fn new_shared(conf: PoolConfig) -> Self {
         let url = conf.url_exposed().expect("Database URL is set");
-        let pool_opts = conf.into_pool_options();
+        let pool_opts: PoolOptions<D> = conf.into();
         let pool = pool_opts
             .connect_lazy(&url)
             .expect("Database URL is valid");
@@ -51,51 +60,48 @@ impl<T: ManagementScope> Db<T> {
         }
     }
 
-    /// Returns the underlying [`PgPool`]
+    /// Returns the underlying [`Pool`]
     #[must_use]
-    pub fn pool(&self) -> &PgPool {
+    pub fn pool(&self) -> &Pool<D> {
         &self.pool
-    }
-
-    // ! TODO: add repo generic param for mutability
-    /// Returns the type-inferred repository
-    #[must_use]
-    pub fn repo<R: Repo>(&self) -> R {
-        R::new(self.pool.clone())
     }
 }
 
 // ! Unmanaged Db
 
-pub type UnmanagedDb = Db<Unmanaged>;
+pub type UnmanagedDb<D> = Db<Unmanaged, D>;
 
-impl UnmanagedDb {
+impl<D: Database> UnmanagedDb<D> {
     /// Constructs a new [`UnmanagedDb`]
     ///
     /// # Panics
     ///
     /// Panics if the configuration's database url is invalid or missing
     #[must_use]
-    pub fn new(conf: PgPoolConfig) -> Self {
+    pub fn new(conf: PoolConfig) -> Self {
         Self::new_shared(conf)
     }
 }
 
 // ! Managed Db
 
-pub type ManagedDb = Db<Managed>;
+pub type ManagedDb<D> = Db<Managed, D>;
 
-impl ManagedDb {
+impl<D: Database> ManagedDb<D> {
     /// Constructs a new [`ManagedDb`]
     ///
     /// # Panics
     ///
     /// Panics if the configuration's database url is invalid or missing
     #[must_use]
-    pub fn new(conf: PgPoolConfig) -> Self {
+    pub fn new(conf: PoolConfig) -> Self {
         Self::new_shared(conf)
     }
-
+}
+impl<D: Database> ManagedDb<D>
+where
+    D::Connection: Migrate
+{
     /// Builds a new [`ManagedDb`], executing migrations if the config value for `migrate` is true
     ///
     /// ---
@@ -117,7 +123,7 @@ impl ManagedDb {
     ///
     /// Passes through any encountered [`MigrateError`]'s
     pub async fn new_migrated(
-        conf: PgPoolConfig,
+        conf: PoolConfig,
         migrator: Migrator,
     ) -> Result<Self, MigrateError> {
         let migrate = conf.migrate();
@@ -153,11 +159,12 @@ impl ManagedDb {
     ///
     /// Passes through any encountered [`MigrateError`]'s
     pub async fn migrate(&self, migrator: Migrator) -> Result<(), MigrateError> {
-        let connect_opts = self.pool.connect_options();
-        let db_host = connect_opts.get_host();
-        let db_database = connect_opts.get_database();
+        //let connect_opts = self.pool.connect_options();
+        //let db_host = connect_opts.get_host();
+        //let db_database = connect_opts.get_database();
 
-        tracing::info!(?db_host, ?db_database, "Running migrations");
+        // FIXME: add db agnostic connection fields struct with option<x> fields. populate all in log calls
+        // tracing::info!(?db_host, ?db_database, "Running migrations");
         migrator.run(self.pool()).await?;
 
         Ok(())

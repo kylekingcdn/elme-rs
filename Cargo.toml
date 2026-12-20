@@ -31,6 +31,7 @@ secrecy = { version = "0.10.3", default-features = false }
 serde = { version = "1.0.229", default-features = false }
 sqlx = { version = "0.9.1", default-features = false }
 thiserror = { version = "2.0.21", default-features = false }
+time = { version = "0.3.55", default-features = false }
 tokio = { version = "1.54.0", default-features = false }
 tokio-util = { version = "0.7.20", default-features = false }
 tracing = { version = "0.1.44", default-features = false }

@@ -13,17 +13,27 @@ workspace = true
 
 [features]
 default = []
-## enables all features
-full = ["op-traits"]
-## Include traits used for repo operations (insert, batch insert, delete, etc)
-op-traits = []
+## enables all common features
+full = ["blueprint", "serde"]
+## Includes support for query blueprints
+blueprint = ["sqlx/derive"]
+## derives Serialize/Deserialize for common types
+serde = ["serde/derive"]
+## derives JsonSchema for common types
+schemars0_9 = ["dep:schemars0_9"]
 
 [dependencies]
-lib-conf-ports = { workspace = true, features = ["sqlx-postgres"] }
-serde = { workspace = true }
-sqlx = { workspace = true, features = ["migrate","postgres"] }
+lib-conf-ports = { workspace = true, features = ["sqlx"] }
+schemars0_9 = { package = "schemars", version = "0.9", optional = true, features = ["derive", "std"] }
+serde = { workspace = true, features = ["std"] }
+sqlx = { workspace = true, features = ["migrate"] }
 thiserror = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+sqlx = { workspace = true, features = ["postgres"] }
+time = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
 [package.metadata.docs.rs]
 all-features = true

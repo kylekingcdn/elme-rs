@@ -1,5 +1,5 @@
-pub use lib_conf_ports::sqlx::postgres::{
-    PgPoolConfig,
-    PgPoolConfigBuilder,
-    PgPoolOverrideConfig,
+pub use lib_conf_ports::sqlx::{
+    PoolConfig,
+    PoolConfigBuilder,
+    PoolOverrideConfig,
 };
