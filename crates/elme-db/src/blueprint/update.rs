@@ -160,6 +160,7 @@ mod tests {
                 .finish();
         }
     }
+    #[derive(Clone, Copy)]
     pub struct IdFilter {
         id: i32,
     }

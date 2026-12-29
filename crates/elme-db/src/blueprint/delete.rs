@@ -110,6 +110,7 @@ mod tests {
         id: i32,
         name: String,
     }
+    #[derive(Clone, Copy)]
     pub struct IdFilter {
         id: i32,
     }
