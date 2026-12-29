@@ -5,6 +5,9 @@ use marker::Bind;
 /// Proxy callers for `Query`, `QueryAs`, etc.
 pub mod query;
 
+mod execute;
+pub use execute::ExecuteBlueprints;
+
 use sqlx::{AssertSqlSafe, Database, QueryBuilder, SqlSafeStr, SqlStr};
 use std::fmt;
 
