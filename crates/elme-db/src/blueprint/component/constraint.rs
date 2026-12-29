@@ -6,7 +6,7 @@ use std::marker::PhantomData;
 // !- Traits
 
 // ! FIXME: merge with original
-pub trait FilterSet<DB: Database>: Send {
+pub trait FilterSet<DB: Database>: Send + Clone {
     fn apply_filter<'a>(self, builder: &'a mut ConstraintBuilder<'a, DB>);
 }
 impl<DB: Database> FilterSet<DB> for () {
