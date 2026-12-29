@@ -9,7 +9,11 @@ pub use component::{
     value::{IntoValues, ValuesBuilder},
 };
 
-/// [`Insert`] blueprint
+/// [`Count`] blueprint
+mod count;
+pub use count::Count;
+
+/// [`Delete`] blueprint
 mod delete;
 pub use delete::{Delete, DeleteReturning};
 
