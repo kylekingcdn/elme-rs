@@ -1,14 +1,16 @@
-use crate::{
-    conf::PoolConfig,
-    // repo::Repo,
-};
+use crate::conf::PoolConfig;
+
+#[cfg(feature = "blueprint")]
+use crate::blueprint::BlueprintTarget;
+
 use sqlx::{
-    Database, Pool,
+    Connection, Database,
     migrate::{Migrate, MigrateError, Migrator},
-    pool::PoolOptions,
+    pool::{Pool, PoolOptions},
 };
 use std::fmt::Debug;
 use std::marker::PhantomData;
+use std::str::FromStr;
 
 // !- Management scope
 
@@ -19,59 +21,103 @@ pub trait ManagementScope: Debug + Copy + Clone {}
 
 #[derive(Debug, Copy, Clone)]
 pub struct Unmanaged;
-
 impl ManagementScope for Unmanaged {}
 
 // ! Managed scope
 
 #[derive(Debug, Copy, Clone)]
 pub struct Managed;
-
 impl ManagementScope for Managed {}
+
+// !- Seal scope
+
+/// Marker trait for managed/unmanaged states
+pub trait DbSeal: Debug + Copy + Clone {}
+
+// ! Sealed scope
+
+#[derive(Debug, Copy, Clone)]
+pub struct Sealed;
+impl DbSeal for Sealed {}
+
+// ! Unsealed scope
+
+#[derive(Debug, Copy, Clone)]
+pub struct Unsealed;
+impl DbSeal for Unsealed {}
 
 // !- Db struct
 
 #[derive(Debug)]
-pub struct Db<S: ManagementScope, D: Database> {
+pub struct Db<M: ManagementScope, D: Database, S: DbSeal = Unsealed> {
     pool: Pool<D>,
-    _scope: PhantomData<S>,
+    sealed_pool: SealedPool<D>,
+    _scope: PhantomData<M>,
+    _sealed: PhantomData<S>,
 }
-impl<S: ManagementScope, D: Database> Clone for Db<S, D> {
+impl<M: ManagementScope, D: Database, S: DbSeal> Clone for Db<M, D, S> {
     fn clone(&self) -> Self {
         Self {
             pool: self.pool.clone(),
+            sealed_pool: self.sealed_pool.clone(),
             _scope: PhantomData,
+            _sealed: PhantomData,
         }
     }
 }
 
-impl<S: ManagementScope, D: Database> Db<S, D> {
+impl<M: ManagementScope, D: Database, S: DbSeal> Db<M, D, S> {
     #[must_use]
     fn new_shared(conf: PoolConfig) -> Self {
-        let url = conf.url_exposed().expect("Database URL is set");
-        let pool_opts: PoolOptions<D> = conf.into();
-        let pool = pool_opts
-            .connect_lazy(&url)
+        let url = conf.url_exposed()
+            .expect("Database URL is set");
+        let connect_opts = <D::Connection as Connection>::Options::from_str(&url)
             .expect("Database URL is valid");
 
+        let pool_opts = conf.into();
+        Self::new_shared_with(pool_opts, connect_opts)
+    }
+
+    fn new_shared_with(pool_opts: PoolOptions<D>, connect_opts: <D::Connection as Connection>::Options) -> Self {
+        let pool = pool_opts.connect_lazy_with(connect_opts);
         Self {
+            sealed_pool: pool.clone().into(),
             pool,
-            _scope: PhantomData
+            _scope: PhantomData,
+            _sealed: PhantomData,
         }
     }
 
-    /// Returns the underlying [`Pool`]
+    #[cfg(feature = "blueprint")]
+    #[must_use]
+    pub fn repo<R>(&self) -> R
+    where
+        R: BlueprintTarget<D> + From<Pool<D>>,
+    {
+        R::from(self.pool.clone())
+    }
+}
+impl<M: ManagementScope, D: Database> Db<M, D, Unsealed> {
+    /// Returns the underlying [`Pool`], unsealed (unfettered access)
     #[must_use]
     pub fn pool(&self) -> &Pool<D> {
         &self.pool
     }
 }
+impl<M: ManagementScope, D: Database> Db<M, D, Sealed> {
+    /// Returns the underlying [`Pool`], sealed (access exclusively restricted to permitted blueprints)
+    #[must_use]
+    pub fn pool(&self) -> &SealedPool<D> {
+        &self.sealed_pool
+    }
+}
 
 // ! Unmanaged Db
 
-pub type UnmanagedDb<D> = Db<Unmanaged, D>;
+pub type UnmanagedDb<D, S = Unsealed> = Db<Unmanaged, D, S>;
+pub type UnmanagedDbSealed<D> = Db<Unmanaged, D, Sealed>;
 
-impl<D: Database> UnmanagedDb<D> {
+impl<D: Database, S: DbSeal> UnmanagedDb<D, S> {
     /// Constructs a new [`UnmanagedDb`]
     ///
     /// # Panics
@@ -79,15 +125,17 @@ impl<D: Database> UnmanagedDb<D> {
     /// Panics if the configuration's database url is invalid or missing
     #[must_use]
     pub fn new(conf: PoolConfig) -> Self {
+        // FIXME: allow providing connect options
         Self::new_shared(conf)
     }
 }
 
 // ! Managed Db
 
-pub type ManagedDb<D> = Db<Managed, D>;
+pub type ManagedDb<D, S = Unsealed> = Db<Managed, D, S>;
+pub type ManagedDbSealed<D> = Db<Managed, D, Sealed>;
 
-impl<D: Database> ManagedDb<D> {
+impl<D: Database, S: DbSeal> ManagedDb<D, S> {
     /// Constructs a new [`ManagedDb`]
     ///
     /// # Panics
@@ -95,10 +143,11 @@ impl<D: Database> ManagedDb<D> {
     /// Panics if the configuration's database url is invalid or missing
     #[must_use]
     pub fn new(conf: PoolConfig) -> Self {
+        // FIXME: allow providing connect options
         Self::new_shared(conf)
     }
 }
-impl<D: Database> ManagedDb<D>
+impl<D: Database, S: DbSeal> ManagedDb<D, S>
 where
     D::Connection: Migrate
 {
@@ -165,8 +214,33 @@ where
 
         // FIXME: add db agnostic connection fields struct with option<x> fields. populate all in log calls
         // tracing::info!(?db_host, ?db_database, "Running migrations");
-        migrator.run(self.pool()).await?;
+        migrator.run(&self.pool).await?;
 
         Ok(())
+    }
+}
+
+// !- Sealed pool
+
+#[derive(Debug)]
+pub struct SealedPool<D: Database>(Pool<D>);
+
+impl<D: Database> Clone for SealedPool<D> {
+    fn clone(&self) -> Self {
+        SealedPool(self.0.clone())
+    }
+}
+impl<D: Database> SealedPool<D> {
+    #[must_use]
+    pub fn new(pool: Pool<D>) -> Self {
+        Self(pool)
+    }
+    pub(crate) fn inner(&self) -> &Pool<D> {
+        &self.0
+    }
+}
+impl<D: Database> From<Pool<D>> for SealedPool<D> {
+    fn from(pool: Pool<D>) -> Self {
+        Self::new(pool)
     }
 }

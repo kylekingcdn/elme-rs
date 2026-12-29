@@ -36,7 +36,9 @@ pub mod util;
 pub use util::{ExecuteBlueprints, ColumnName, ColumnNames, TableColumn};
 use util::query::QueryTarget;
 
-use sqlx::{Database, Executor, FromRow, IntoArguments, Pool, QueryBuilder};
+pub use crate::db::SealedPool;
+
+use sqlx::{Database, Executor, FromRow, QueryBuilder};
 
 // !- Type aliases
 
@@ -70,31 +72,6 @@ pub trait QueryBlueprint<DB: Database>: Sized {
     ) -> impl Future<Output = sqlx::Result<BlueprintOutput<DB, Self>>> + Send
     {
         <Self::Target as QueryTarget<DB>>::execute(qb, executor)
-    }
-}
-
-// ! Blueprint target trait + types
-
-#[derive(Debug)]
-pub struct SealedPool<DB: Database>(Pool<DB>);
-
-impl<DB: Database> Clone for SealedPool<DB> {
-    fn clone(&self) -> Self {
-        SealedPool(self.0.clone())
-    }
-}
-impl<DB: Database> SealedPool<DB> {
-    #[must_use]
-    pub fn new(pool: Pool<DB>) -> Self {
-        Self(pool)
-    }
-    pub(crate) fn inner(&self) -> &Pool<DB> {
-        &self.0
-    }
-}
-impl<DB: Database> From<Pool<DB>> for SealedPool<DB> {
-    fn from(pool: Pool<DB>) -> Self {
-        Self::new(pool)
     }
 }
 
