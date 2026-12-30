@@ -54,7 +54,7 @@ impl ValueSetParams {
 ///
 /// # Panics
 ///
-/// Panics an expected length is provided the number of values doesn't match when [`finish`] is called.
+/// Panics an expected length is provided the number of values doesn't match when [`finish()`](Self::finish) is called.
 pub struct ValueSet<'qb, 'p, DB: Database> {
     qb: &'qb mut QueryBuilder<DB>,
     params: &'p ValueSetParams,

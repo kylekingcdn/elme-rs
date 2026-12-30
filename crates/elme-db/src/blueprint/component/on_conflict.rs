@@ -262,7 +262,7 @@ impl<'qb, DB: Database> ConflictAssignmentBuilder<'qb, DB> {
     ///
     /// The provided `column_name` will automatically be surrounded in quotation marks.
     ///
-    /// Use [`assign_custom`] if you require arbitrary sql (e.g. performing an operation using both the original & proposed values)
+    /// Use [`assign_custom()`](Self::assign_custom) if you require arbitrary sql (e.g. performing an operation using both the original & proposed values)
     ///
     /// # Examples
     ///
@@ -297,7 +297,7 @@ impl<'qb, DB: Database> ConflictAssignmentBuilder<'qb, DB> {
     /// Increments the row's existing value.
     /// The value contained in the proposed insertion is ignored.
     ///
-    /// Use [`assign_custom`] if you require arbitrary sql (e.g. performing an operation using both the original & proposed values)
+    /// Use [`assign_custom()`](Self::assign_custom) if you require arbitrary sql (e.g. performing an operation using both the original & proposed values)
     ///
     /// # Examples
     ///

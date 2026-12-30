@@ -15,7 +15,7 @@ where
     T: Encode<'t, DB> + Type<DB>,
 {}
 
-/// Marker trait for types can be decoded from [`sqlx::QueryAs`] types
+/// Marker trait for types can be decoded from [`sqlx::query::QueryAs`] types
 ///
 /// Provided to de-clutter bounds
 pub trait DecodeRow<DB>

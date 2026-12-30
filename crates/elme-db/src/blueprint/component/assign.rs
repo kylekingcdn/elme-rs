@@ -263,12 +263,12 @@ impl<'ab, 'qb, DB: Database> AssignmentValueBuilder<'ab, 'qb, DB> {
 
     /// Finishes this assignment by binding a dynamic value to the right-hand-side of the expression
     ///
-    /// For static content, use [`custom`]
+    /// For static content, use [`custom()`](Self::custom)
     pub fn bind<'t>(self, value: impl Bind<'t, DB>) -> &'ab mut AssignmentBuilder<'qb, DB> {
         self.ab.push_bind(self.target_column, value)
     }
 
-    /// A conditional variant of the [`bind`] method which either finishes or skips this expression.
+    /// A conditional variant of the [`bind()`](Self::bind) method which either finishes or skips this expression.
     ///
     /// If the provided value is `Some(T)`:
     /// - Finishes this expression by binding it to the right-hand-side of the expression.
@@ -287,7 +287,7 @@ impl<'ab, 'qb, DB: Database> AssignmentValueBuilder<'ab, 'qb, DB> {
     ///
     /// The column name will be surrounded in quoutation marks.
     ///
-    /// Use [`custom`] if you require arbitrary sql (e.g. to assign from a function such as `now()`)
+    /// Use [`custom()`](Self::custom) if you require arbitrary sql (e.g. to assign from a function such as `now()`)
     #[must_use]
     pub fn column(self, column_name: impl Into<ColumnName>) -> &'ab mut AssignmentBuilder<'qb, DB> {
         self.ab.push_column(self.target_column, None, column_name.into())
@@ -297,7 +297,7 @@ impl<'ab, 'qb, DB: Database> AssignmentValueBuilder<'ab, 'qb, DB> {
     ///
     /// Both the source and column name will be surrounded in quoutation marks.
     ///
-    /// Use [`custom`] if you require arbitrary sql (e.g. to assign from a function such as `now()`)
+    /// Use [`custom()`](Self::custom) if you require arbitrary sql (e.g. to assign from a function such as `now()`)
     #[must_use]
     pub fn column_explicit(
         self,
@@ -309,7 +309,7 @@ impl<'ab, 'qb, DB: Database> AssignmentValueBuilder<'ab, 'qb, DB> {
 
     /// Finishes building an assignment with a custom right-hand-side expression.
     ///
-    /// Must be a static string. Use [`bind`] for dynamic content.
+    /// Must be a static string. Use [`bind()`](Self::bind) for dynamic content.
     #[must_use]
     pub fn custom(self, assignment: &'static str) -> &'ab mut AssignmentBuilder<'qb, DB> {
         self.ab.push_custom(self.target_column, assignment)

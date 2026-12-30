@@ -42,7 +42,7 @@ where
     DB::Arguments: IntoArguments<DB>,
     F: FilterSet<DB>,
 {
-    /// Converts [`Update`] blueprint into an [`UpdateReturning`] blueprint,
+    /// Converts [`Delete`] blueprint into a [`DeleteReturning`] blueprint,
     /// allowing for inserted rows to be returned and, optionally, sorted + limited.
     pub fn returning<T>(self) -> DeleteReturning<DB, T, F> {
         DeleteReturning::new(self)

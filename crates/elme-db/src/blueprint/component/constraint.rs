@@ -105,8 +105,8 @@ impl ConstraintOp {
 /// Simplifies building of `WHERE` clauses
 ///
 /// Expressions are built by chaining method calls, starting with one of:
-/// - [`column`]
-/// - [`custom_lhs`]
+/// - [`column()`](Self::column)
+/// - [`custom_lhs()`](Self::custom_lhs)
 #[must_use = "Constraint builders do nothing unless assembled"]
 pub struct ConstraintBuilder<'qb, DB: Database> {
     qb: &'qb mut QueryBuilder<DB>,
@@ -162,7 +162,7 @@ impl<'qb, DB: Database> ConstraintBuilder<'qb, DB> {
     ///
     /// The provided `column_name` will be surrounded in quotation marks.
     ///
-    /// If you require an unquoted left-hand expression, use [`custom_lhs`]
+    /// If you require an unquoted left-hand expression, use [`custom_lhs()`](Self::custom_lhs)
     pub fn column(&'qb mut self, column_name: impl Into<ColumnName>) -> ConstraintOpBuilder<'qb, DB> {
         ConstraintOpBuilder::new(column_name.into().into(), self)
     }
@@ -258,12 +258,12 @@ impl<'qb, DB: Database> ConstraintRhsBuilder<'qb, DB> {
 
     /// Finishes this expression by binding a dynamic value to the right-hand-side of the expression
     ///
-    /// For static content, use [`custom_rhs`]
+    /// For static content, use [`custom_rhs()`](Self::custom_rhs)
     pub fn bind<'t>(self, value: impl Bind<'t, DB>) -> &'qb mut ConstraintBuilder<'qb, DB> {
         self.cb.push_bind(self.lhs.sql(), self.op.into_str(), value)
     }
 
-    /// A conditional variant of the [`bind`] method which either finishes or skips this expression.
+    /// A conditional variant of the [`bind()`](Self::bind) method which either finishes or skips this expression.
     ///
     /// If the provided value is `Some(T)`:
     /// - Finishes this expression by binding it to the right-hand-side of the expression.
@@ -278,7 +278,7 @@ impl<'qb, DB: Database> ConstraintRhsBuilder<'qb, DB> {
         }
     }
 
-    /// Same as [`bind_or_skip`], but additionally maps the value with the provided closure
+    /// Same as [`bind_or_skip()`](Self::bind_or_skip), but additionally maps the value with the provided closure
     pub fn bind_map<'t, T, U, F>(self, value: Option<T>, f: F) -> &'qb mut ConstraintBuilder<'qb, DB>
     where
         F: FnOnce(T) -> U,
@@ -295,7 +295,7 @@ impl<'qb, DB: Database> ConstraintRhsBuilder<'qb, DB> {
     ///
     /// The column name will be surrounded in ooooooquoutation marks.
     ///
-    /// Use [`custom_rhs`] if you require arbitrary sql (e.g. to compare against a function such as `now()`)
+    /// Use [`custom_rhs()`](Self::custom_rhs) if you require arbitrary sql (e.g. to compare against a function such as `now()`)
     #[must_use]
     pub fn column(self, column_name: impl Into<ColumnName>) -> &'qb mut ConstraintBuilder<'qb, DB> {
         let rhs = column_name.into().quoted_sql();
@@ -304,7 +304,7 @@ impl<'qb, DB: Database> ConstraintRhsBuilder<'qb, DB> {
 
     /// Finishes building with a custom right-hand-side expression.
     ///
-    /// Must be a static string. Use [`bind`] for dynamic content.
+    /// Must be a static string. Use [`bind()`](Self::bind) for dynamic content.
     #[must_use]
     pub fn custom_rhs(self, rhs: &'static str) -> &'qb mut ConstraintBuilder<'qb, DB> {
         self.cb.push_custom(self.lhs.sql(), self.op.into_str(), rhs)
