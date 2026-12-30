@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-rc.2](https://github.com/kylekingcdn/elme-rs/compare/elme-db-v0.1.0-rc.1...elme-db-v0.1.0-rc.2) - 2026-12-30
+
+### Chore
+
+- bump version
+
+### Doc
+
+- *(db)* fix broken doc links
+
 ## [0.0.6](https://github.com/kylekingcdn/elme-rs/compare/elme-db-v0.0.5...elme-db-v0.0.6) - 2026-12-01
 
 ### Fix
