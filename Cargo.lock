@@ -331,7 +331,7 @@ dependencies = [
 
 [[package]]
 name = "elme"
-version = "0.0.10-rc.1"
+version = "0.0.10-rc.2"
 dependencies = [
  "elme-config",
  "elme-db",
@@ -352,7 +352,7 @@ dependencies = [
 
 [[package]]
 name = "elme-db"
-version = "0.1.0-rc.1"
+version = "0.1.0-rc.2"
 dependencies = [
  "lib-conf-ports",
  "schemars",
