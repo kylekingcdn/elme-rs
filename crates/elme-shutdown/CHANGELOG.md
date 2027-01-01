@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2](https://github.com/kylekingcdn/elme-rs/compare/elme-shutdown-v0.3.1...elme-shutdown-v0.3.2) - 2027-01-01
+
+### Chore
+
+- bump version
+
+### Feat
+
+- *(shutdown)* decrease remaining task log level
+
+### Fix
+
+- *(shutdown)* drop instance unregistered level
+- *(shutdown)* sporadic timeout short-circuit fix
+
+### Refactor
+
+- *(shutdown)* disable unused register msg
+
 ## [0.3.1](https://github.com/kylekingcdn/elme-rs/compare/elme-shutdown-v0.3.0...elme-shutdown-v0.3.1) - 2026-12-01
 
 ### Chore

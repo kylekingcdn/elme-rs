@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.10-rc.3](https://github.com/kylekingcdn/elme-rs/compare/elme-v0.0.10-rc.2...elme-v0.0.10-rc.3) - 2027-01-01
+
+### Chore
+
+- bump version
+
 ## [0.0.10-rc.2](https://github.com/kylekingcdn/elme-rs/compare/elme-v0.0.10-rc.1...elme-v0.0.10-rc.2) - 2026-12-30
 
 ### Chore
