@@ -6,7 +6,7 @@ use crate::{
     },
 };
 
-use tokio::sync::broadcast;
+use tokio::sync::mpsc;
 
 // !- Task Registry
 
@@ -16,20 +16,12 @@ pub(crate) enum RegistrationMessage {
     Unregister(&'static str),
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(crate) struct TaskRegistry {
     tasks: TrackedTaskMap,
 
     /// inform on changes to active task set
-    registration_tx: broadcast::Sender<RegistrationMessage>,
-}
-impl Default for TaskRegistry {
-    fn default() -> Self {
-        Self {
-            tasks: TrackedTaskMap::default(),
-            registration_tx: Self::new_registration_channel(),
-        }
-    }
+    registration_tx: Option<mpsc::UnboundedSender<RegistrationMessage>>,
 }
 impl TaskRegistry {
     pub(crate) fn new() -> Self {
@@ -56,17 +48,20 @@ impl TaskRegistry {
         self.tasks.task_instance_count(task_name)
     }
 
-    pub(crate) fn registration_rx(&self) -> broadcast::Receiver<RegistrationMessage> {
-        self.registration_tx.subscribe()
-    }
-    pub(crate) fn rebuild_registration_channel(&mut self) {
-        self.registration_tx = Self::new_registration_channel();
-    }
-    fn new_registration_channel() -> broadcast::Sender<RegistrationMessage> {
-        let (tx, _) = broadcast::channel(8);
-        tx
-    }
+    pub(crate) fn init_registration_channel(&mut self) -> mpsc::UnboundedReceiver<RegistrationMessage> {
+        tracing::trace!("Initializing registration channel");
+        assert!(self.registration_tx.is_none());
 
+        let (tx, rx) = mpsc::unbounded_channel();
+        self.registration_tx = Some(tx);
+        rx
+    }
+    pub(crate) fn drop_registration_channel(&mut self) {
+        tracing::trace!("Dropping registration channel");
+        assert!(self.registration_tx.is_some());
+
+        self.registration_tx = None;
+    }
     pub(crate) fn register_task(&mut self, task_name: &'static str) {
         let prev_count = self.task_instance_count(task_name);
         let new_count = prev_count + 1.into();
@@ -80,10 +75,13 @@ impl TaskRegistry {
         self.tasks.0.entry(task_name).or_default().0 += 1;
 
         // inform task was registered
-        tracing::trace!("Notifying for registered task");
-        // will return err if there aren't any receivers, which is fine.
-        // should only have receivers during teardown
-        let _ = self.registration_tx.send(RegistrationMessage::Register(task_name));
+        if let Some(tx) = &self.registration_tx {
+            tracing::trace!("Notifying for registered task");
+
+            if let Err(error) = tx.send(RegistrationMessage::Register(task_name)) {
+                tracing::warn!(task_name, "Failed to send task registered message to teardown monitor: {error}");
+            }
+        }
     }
     pub(crate) fn unregister_task(&mut self, task_name: &'static str) {
         let prev_count = self.task_instance_count(task_name);
@@ -100,9 +98,12 @@ impl TaskRegistry {
         *self.tasks.0.entry(task_name).or_default() = new_count;
 
         // inform task was unregistered
-        tracing::trace!("Notifying for unregistered task");
-        // will return err if there aren't any receivers, which is fine.
-        // should only have receivers during teardown
-        let _ = self.registration_tx.send(RegistrationMessage::Unregister(task_name));
+        if let Some(tx) = &self.registration_tx {
+            tracing::trace!("Notifying for unregistered task");
+
+            if let Err(error) = tx.send(RegistrationMessage::Unregister(task_name)) {
+                tracing::warn!(task_name, "Failed to send task unregistered message to teardown monitor: {error}");
+            }
+        }
     }
 }

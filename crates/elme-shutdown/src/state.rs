@@ -5,7 +5,7 @@ use crate::{
     config::ShutdownConfig,
     task::{
         handle::TaskHandle,
-        registry::TaskRegistry,
+        registry::{RegistrationMessage, TaskRegistry},
         RegisterError,
     },
     teardown::{
@@ -18,6 +18,7 @@ use crate::{
 use std::fmt;
 use std::process;
 use std::sync::{Arc, Mutex};
+use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 // !- State enums
@@ -422,12 +423,16 @@ impl SharedState {
 
     pub(crate) fn start_teardown(shared: &LockingSharedState) {
         tracing::info!("Pre-teardown is starting now");
-        let locked = shared.lock().unwrap();
+
+        let mut locked = shared.lock().unwrap();
         assert!(locked.startup_done_token.as_ref().is_some_and(CancellationToken::is_cancelled));
         assert!(!locked.teardown_start_token.is_cancelled());
         assert!(!locked.teardown_done_token.is_cancelled());
 
-        locked.spawn_teardown_monitor(shared.clone());
+        // assign a channel for registration messages
+        let register_rx = locked.task_registry.init_registration_channel();
+        locked.spawn_teardown_monitor(shared.clone(), register_rx);
+
         locked.teardown_start_token.cancel();
         //drop(locked);
         //shared.lock().unwrap().teardown_start_token.cancel();
@@ -435,28 +440,35 @@ impl SharedState {
 
     pub(crate) fn finish_teardown(shared: &LockingSharedState) {
         tracing::info!("Post-teardown complete, wrapping up");
+
         let mut locked = shared.lock().unwrap();
         assert!(locked.startup_done_token.as_ref().is_some_and(CancellationToken::is_cancelled));
         assert!(locked.teardown_start_token.is_cancelled());
         assert!(!locked.teardown_done_token.is_cancelled());
         assert!(!locked.task_registry.has_active_tasks());
 
-        locked.teardown_done_token.cancel();
-
         // clear the startup done token, rebuild it upon inform starting
         locked.startup_done_token = None;
         // rebuild teardown started token
         locked.teardown_start_token = CancellationToken::new();
 
-        locked.task_registry.rebuild_registration_channel();
+        locked.task_registry.drop_registration_channel();
+
+        locked.teardown_done_token.cancel();
     }
 
     /// shared will be locked during monitor init, only to be used to call [`finish_teardown`](Self::finish_teardown) after starting
-    fn spawn_teardown_monitor(&self, shared: LockingSharedState) {
+    fn spawn_teardown_monitor(
+        &self,
+        shared: LockingSharedState,
+        registration_rx: mpsc::UnboundedReceiver<RegistrationMessage>,
+    ) {
+        tracing::trace!("Spawning teardown monitor");
+
         let params = TeardownMonitorParams {
             options: self.options,
             initial_tasks: self.task_registry.task_map().clone(),
-            registration_rx: self.task_registry.registration_rx(),
+            registration_rx,
             hook_deps: self.hook_deps.clone(),
         };
         // init teardown monitor

@@ -18,7 +18,7 @@ use crate::{
 use chrono::{DateTime, Utc};
 use std::collections::HashMap;
 use std::time::Duration;
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 // !- Monitor
@@ -27,7 +27,7 @@ use tokio_util::sync::CancellationToken;
 pub(crate) struct TeardownMonitorParams {
     pub(crate) options: ShutdownConfig,
     pub(crate) initial_tasks: TrackedTaskMap,
-    pub(crate) registration_rx: broadcast::Receiver<RegistrationMessage>,
+    pub(crate) registration_rx: mpsc::UnboundedReceiver<RegistrationMessage>,
     pub(crate) hook_deps: HookDeps,
 }
 
@@ -42,7 +42,9 @@ impl TeardownMonitor {
         }
     }
     pub(crate) async fn start(self) -> TeardownResult {
-        // token to be cancelled once all tasks have been gracefully stopped or on timeout
+        tracing::trace!("Starting teardown monitor");
+
+        // token to be cancelled once all tasks have been gracefully stopped or upon timeout
         let finished_token = CancellationToken::new();
         let (unregister_tx, unregister_rx) = mpsc::unbounded_channel();
         let timeout = self.params.options.timeout();
@@ -51,9 +53,11 @@ impl TeardownMonitor {
         let unregister_handler = UnregisterHandler::new(finished_token, unregister_rx, timeout, self.params.initial_tasks, self.params.hook_deps);
 
         // start message proxy
-        let ((), result) = tokio::join!(
-            message_proxy.start(self.params.registration_rx),
+        let (result, ()) = tokio::join!(
+            biased;
+
             unregister_handler.start(),
+            message_proxy.start(self.params.registration_rx),
         );
 
         tracing::trace!("Got teardown monitor result: {result:#?}");
@@ -96,6 +100,7 @@ impl UnregisterHandler {
         }
     }
     pub(crate) async fn start(mut self) -> TeardownResult {
+        tracing::trace!("Starting task unregister handler");
         let started_at = Utc::now();
 
         let hook_dispatcher = HookDispatcher::new(
@@ -128,6 +133,9 @@ impl UnregisterHandler {
                     }
                 }
             }
+            tracing::trace!("Unregister handler receiver loop finished");
+        } else {
+            tracing::trace!("Short-circuiting unregister handler, no tasks active");
         }
         let finished_at = Utc::now();
 
@@ -216,9 +224,22 @@ impl MessageProxy {
             timeout,
         }
     }
-    pub(crate) async fn start(self, rx: broadcast::Receiver<RegistrationMessage>) {
+    pub(crate) async fn start(self, rx: mpsc::UnboundedReceiver<RegistrationMessage>) {
         tracing::trace!("Starting TeardownMonitor message proxy");
 
+        // pass off message source message relaying to dedicated task
+        //
+        // will not cause leaks as, for each result:
+        // - teardown completes:
+        //   - task registration channel closes upon finish, causing recv loop to end
+        // - teardown times out:
+        //   - irrelevant due to impending termination
+        let forward_tx = self.tx.clone();
+        tokio::spawn(async move {
+            Self::forward_messages(rx, forward_tx).await;
+        });
+
+        // wait for either teardown completion or timeout
         tokio::select! {
             biased;
             () = self.finished_token.cancelled() => {
@@ -230,17 +251,14 @@ impl MessageProxy {
                     tracing::error!("Failed to send timeout message: {error}");
                 }
             }
-            () = Self::forward_messages(rx, self.tx.clone()) => {
-                tracing::error!("MessageProxy forward_messages() terminated early?");
-            }
         };
     }
 
     async fn forward_messages(
-        mut rx: broadcast::Receiver<RegistrationMessage>,
+        mut rx: mpsc::UnboundedReceiver<RegistrationMessage>,
         tx: mpsc::UnboundedSender<UnregisterMessage>,
     ) {
-        while let Ok(msg) = rx.recv().await {
+        while let Some(msg) = rx.recv().await {
             match msg {
                 RegistrationMessage::Register(task_name) => {
                     tracing::error!("MessageProxy ignoring register message for task: {task_name}");
@@ -253,5 +271,6 @@ impl MessageProxy {
                 }
             }
         }
+        tracing::trace!("MessageProxy forwarding task wrapped up");
     }
 }
