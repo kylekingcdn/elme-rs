@@ -431,11 +431,16 @@ impl SharedState {
 
         // assign a channel for registration messages
         let register_rx = locked.task_registry.init_registration_channel();
-        locked.spawn_teardown_monitor(shared.clone(), register_rx);
+
+        // init teardown monitor
+        let callback_shared = shared.clone();
+        let finish_callback = || {
+            let shared = callback_shared;
+            Self::finish_teardown(&shared);
+        };
+        locked.spawn_teardown_monitor(register_rx, finish_callback);
 
         locked.teardown_start_token.cancel();
-        //drop(locked);
-        //shared.lock().unwrap().teardown_start_token.cancel();
     }
 
     pub(crate) fn finish_teardown(shared: &LockingSharedState) {
@@ -452,17 +457,21 @@ impl SharedState {
         // rebuild teardown started token
         locked.teardown_start_token = CancellationToken::new();
 
+        // close the task registration channel
         locked.task_registry.drop_registration_channel();
 
+        // notify teardown done
         locked.teardown_done_token.cancel();
     }
 
-    /// shared will be locked during monitor init, only to be used to call [`finish_teardown`](Self::finish_teardown) after starting
-    fn spawn_teardown_monitor(
+    fn spawn_teardown_monitor<F>(
         &self,
-        shared: LockingSharedState,
         registration_rx: mpsc::UnboundedReceiver<RegistrationMessage>,
-    ) {
+        finish_callback: F,
+    )
+    where
+        F: FnOnce() + Send + 'static,
+    {
         tracing::trace!("Spawning teardown monitor");
 
         let params = TeardownMonitorParams {
@@ -473,7 +482,6 @@ impl SharedState {
         };
         // init teardown monitor
         let monitor = TeardownMonitor::new(params);
-
         // run teardown monitor in background
         tokio::spawn(async move {
             // handle termination on timeout
@@ -483,7 +491,8 @@ impl SharedState {
                 process::exit(1);
             }
 
-            Self::finish_teardown(&shared);
+            // call finish closure/fn
+            finish_callback();
         });
     }
 
