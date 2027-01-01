@@ -172,7 +172,7 @@ impl TeardownHook for TeardownLogHook {
         task_name: &'static str,
     ) {
         //let counts = transition_map.0.get(task_name).unwrap();
-        tracing::debug!("Task instance finished: {task_name}");
+        tracing::trace!("Task instance finished: {task_name}");
 
         if let Some(level) = self.opts.tasks_level && transition_map.has_active_tasks() {
             let mut rem = transition_map.as_list().into_active_filtered();
