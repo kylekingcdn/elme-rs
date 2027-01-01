@@ -12,7 +12,7 @@ use tokio::sync::mpsc;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub(crate) enum RegistrationMessage {
-    Register(&'static str),
+    // Register(&'static str),
     Unregister(&'static str),
 }
 
@@ -74,14 +74,14 @@ impl TaskRegistry {
 
         self.tasks.0.entry(task_name).or_default().0 += 1;
 
-        // inform task was registered
-        if let Some(tx) = &self.registration_tx {
-            tracing::trace!("Notifying for registered task");
-
-            if let Err(error) = tx.send(RegistrationMessage::Register(task_name)) {
-                tracing::warn!(task_name, "Failed to send task registered message to teardown monitor: {error}");
-            }
-        }
+//         // inform task was registered
+//         if let Some(tx) = &self.registration_tx {
+//             tracing::trace!("Notifying for registered task");
+//
+//             if let Err(error) = tx.send(RegistrationMessage::Register(task_name)) {
+//                 tracing::warn!(task_name, "Failed to send task registered message to teardown monitor: {error}");
+//             }
+//         }
     }
     pub(crate) fn unregister_task(&mut self, task_name: &'static str) {
         let prev_count = self.task_instance_count(task_name);

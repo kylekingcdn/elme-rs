@@ -260,9 +260,9 @@ impl MessageProxy {
     ) {
         while let Some(msg) = rx.recv().await {
             match msg {
-                RegistrationMessage::Register(task_name) => {
-                    tracing::error!("MessageProxy ignoring register message for task: {task_name}");
-                }
+                // RegistrationMessage::Register(task_name) => {
+                //     tracing::error!("MessageProxy ignoring register message for task: {task_name}");
+                // }
                 RegistrationMessage::Unregister(task_name) => {
                     tracing::trace!("MessageProxy forwarding unregister message for task: {task_name}");
                     if let Err(error) = tx.send(UnregisterMessage::Unregister(task_name)) {
