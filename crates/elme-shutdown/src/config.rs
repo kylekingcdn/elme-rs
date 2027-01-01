@@ -127,7 +127,7 @@ pub struct ShutdownConfig {
     ///
     /// Has no effect if messages have been disabled ([`log_teardown_remaining`](Self::log_teardown_remaining) set to`false`).
     #[config(
-        copy, default = tracing::Level::INFO,
+        copy, default = tracing::Level::DEBUG,
         override_from = String, override_via = adapter::tracing::Level,
     )]
     pub(crate) log_teardown_remaining_level: tracing::Level,
